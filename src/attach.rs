@@ -6,7 +6,7 @@ use crate::win::attach as platform_attacher;
 use std::io::Result;
 
 pub fn attach(pid: u32, path: &str) -> Result<JvmReturn> {
-    let command = Command::LoadJVMTIAgent {
+    let command = Command::LoadJvmtiAgent {
         path: String::from(path), is_absolute_path: false, options: None
     };
     send_command(pid, command)
