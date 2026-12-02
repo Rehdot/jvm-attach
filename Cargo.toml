@@ -1,0 +1,12 @@
+[package]
+name = "jvm-attach"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+sysinfo = "0.40.5"
+
+[target.'cfg(windows)'.dependencies]
+winpipe = "0.1.1"
+
+[target.'cfg(unix)'.dependencies]
