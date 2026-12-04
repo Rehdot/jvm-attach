@@ -5,14 +5,11 @@ use crate::posix::sender as platform_sender;
 use crate::win::sender as platform_sender;
 use std::io::Result;
 
-pub fn attach(pid: u32, path: &str) -> Result<JvmReturn> {
-    let command = Command::LoadJvmtiAgent {
-        path: String::from(path), is_absolute_path: false, options: None
-    };
-    send_command(pid, command)
+pub fn send_command(pid: u32, command: Command) -> Result<JvmReturn> {
+    send_command_str(pid, command.to_string().as_str())
 }
 
-pub fn send_command(pid: u32, command: Command) -> Result<JvmReturn> {
+pub fn send_command_str(pid: u32, command: &str) -> Result<JvmReturn> {
     platform_sender::send_command(pid, command)
 }
 

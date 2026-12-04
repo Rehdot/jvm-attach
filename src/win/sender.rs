@@ -3,11 +3,10 @@ use std::io;
 use std::io::{Read, Write};
 use std::time::Duration;
 use winpipe::WinStream;
-use crate::command::Command;
 
 const PIPE_NAME: &str = r"\\.\pipe\jvm-attach-rs";
 
-pub fn send_command(pid: u32, command: Command) -> io::Result<JvmReturn> {
+pub fn send_command(pid: u32, command: &str) -> io::Result<JvmReturn> {
 
     // TODO: tell the JVM process to open the pipe
 
@@ -16,7 +15,7 @@ pub fn send_command(pid: u32, command: Command) -> io::Result<JvmReturn> {
     stream.set_write_timeout(duration)?;
     stream.set_read_timeout(duration)?;
 
-    stream.write_all(command.to_string().as_bytes())?;
+    stream.write_all(command.as_bytes())?;
     stream.flush()?;
 
     let mut response = String::new();
