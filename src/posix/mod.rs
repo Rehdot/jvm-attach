@@ -1,2 +1,2 @@
 #[cfg(unix)]
-pub mod attach;
+pub mod sender;

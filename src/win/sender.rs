@@ -1,4 +1,4 @@
-use crate::attach::JvmReturn;
+use crate::sender::JvmReturn;
 use std::io;
 use std::io::{Read, Write};
 use std::time::Duration;

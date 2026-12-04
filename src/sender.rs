@@ -1,8 +1,8 @@
 use crate::command::Command;
 #[cfg(unix)]
-use crate::posix::attach as platform_attacher;
+use crate::posix::sender as platform_sender;
 #[cfg(windows)]
-use crate::win::attach as platform_attacher;
+use crate::win::sender as platform_sender;
 use std::io::Result;
 
 pub fn attach(pid: u32, path: &str) -> Result<JvmReturn> {
@@ -13,7 +13,7 @@ pub fn attach(pid: u32, path: &str) -> Result<JvmReturn> {
 }
 
 pub fn send_command(pid: u32, command: Command) -> Result<JvmReturn> {
-    platform_attacher::send_command(pid, command)
+    platform_sender::send_command(pid, command)
 }
 
 pub struct JvmReturn {

@@ -1,2 +1,2 @@
 #[cfg(windows)]
-pub mod attach;
+pub mod sender;
