@@ -10,3 +10,6 @@ sysinfo = "0.40.5"
 winpipe = "0.1.1"
 
 [target.'cfg(unix)'.dependencies]
+
+[target.'cfg(windows)'.build-dependencies]
+iced-x86 = { version = "1.22.0", features = ["code_asm"] }
