@@ -4,11 +4,12 @@ use crate::win::call_data::CallData;
 use crate::win::stub::STUB;
 use std::error::Error;
 use std::ffi::{c_char, c_void};
+use std::fmt::format;
 use std::mem::{transmute, MaybeUninit};
 use std::os::windows::raw::HANDLE;
 use std::ptr;
 use windows_sys::core::{BOOL, PCSTR};
-use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ACCESS_DENIED, FALSE, LUID, TRUE};
+use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ACCESS_DENIED, FALSE, INVALID_HANDLE_VALUE, LUID, TRUE};
 use windows_sys::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorA, SDDL_REVISION_1};
 use windows_sys::Win32::Security::{AdjustTokenPrivileges, ImpersonateSelf, LookupPrivilegeValueA, SecurityImpersonation, LUID_AND_ATTRIBUTES, SECURITY_ATTRIBUTES, SE_DEBUG_NAME, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES};
 use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_INBOUND;
@@ -21,7 +22,7 @@ use windows_sys::Win32::System::Threading::{CreateRemoteThread, GetCurrentProces
 
 pub fn send_command(pid: u32, command: Command) -> Result<JvmReturn, Box<dyn Error>> {
     let pipe_name = inject_thread(pid, &to_win_args(command))?;
-    let pipe = create_pipe(pipe_name);
+    let pipe = create_pipe(pipe_name)?;
 
     read_response(pipe, true)
 }
@@ -30,7 +31,7 @@ fn read_response(pipe: HANDLE, print_output: bool) -> Result<JvmReturn, Box<dyn 
     todo!()
 }
 
-fn create_pipe(pipe_name: String) -> HANDLE {
+fn create_pipe(pipe_name: String) -> Result<HANDLE, Box<dyn Error>> {
     let mut security = SECURITY_ATTRIBUTES {
         nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
         lpSecurityDescriptor: ptr::null_mut(),
@@ -38,18 +39,26 @@ fn create_pipe(pipe_name: String) -> HANDLE {
     };
 
     unsafe {
-        ConvertStringSecurityDescriptorToSecurityDescriptorA(
-            "D:(A;;GRGW;;;WD)".as_ptr(), SDDL_REVISION_1,
-            security.lpSecurityDescriptor.cast(), ptr::null_mut()
+        let ok = ConvertStringSecurityDescriptorToSecurityDescriptorA(
             "D:(A;;GRGW;;;WD)\0".as_ptr(), SDDL_REVISION_1,
             &mut security.lpSecurityDescriptor, ptr::null_mut()
         );
 
-        CreateNamedPipeA(
+        if ok == FALSE {
+            return Err(format!("Failed to convert security descriptor! {}", GetLastError()).into());
+        }
+
+        let handle = CreateNamedPipeA(
             pipe_name.as_ptr(), PIPE_ACCESS_INBOUND,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
             1, 4096, 8192, NMPWAIT_USE_DEFAULT_WAIT, &raw mut security
-        )
+        );
+
+        if handle.is_null() || handle == INVALID_HANDLE_VALUE {
+            return Err(format!("Failed to create a named pipe! {}", GetLastError()).into());
+        }
+
+        Ok(handle)
     }
 }
 
@@ -126,7 +135,7 @@ fn allocate_data(h_process: HANDLE, pipe_name: &str, args: &[[c_char; 1024]; 4])
         get_proc_address: GetProcAddress,
         str_jvm: to_c_buf(b"jvm"),
         str_enqueue: to_c_buf(b"_JVM_EnqueueOperation"),
-        pipe_name: to_c_buf(&pipe_name.as_bytes()),
+        pipe_name: to_c_buf(pipe_name.as_bytes()),
         args: *args
     };
 
