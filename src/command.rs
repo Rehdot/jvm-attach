@@ -1,4 +1,6 @@
+use crate::sender::{send_command, JvmReturn};
 use std::borrow::Cow;
+use std::error::Error;
 use std::fmt;
 
 /// Per-argument limit in attach protocol v1 (HotSpot `arg_length_max`).
@@ -138,6 +140,11 @@ impl Command {
             }
         }
         Ok(args)
+    }
+
+    /// Send this command to the target JVM process
+    pub fn send(self, pid: u32) -> Result<JvmReturn, Box<dyn Error>> {
+        send_command(pid, self)
     }
 }
 
