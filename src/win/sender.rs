@@ -4,7 +4,6 @@ use crate::win::call_data::CallData;
 use crate::win::stub::STUB;
 use std::error::Error;
 use std::ffi::{c_char, c_void};
-use std::fmt::format;
 use std::mem::{transmute, MaybeUninit};
 use std::os::windows::raw::HANDLE;
 use std::ptr;
@@ -21,9 +20,9 @@ use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::System::Threading::{CreateRemoteThread, GetCurrentProcess, GetCurrentThread, GetExitCodeThread, IsWow64Process, OpenProcess, OpenThreadToken, WaitForSingleObject, INFINITE, LPTHREAD_START_ROUTINE, PROCESS_ALL_ACCESS};
 
 pub fn send_command(pid: u32, command: Command) -> Result<JvmReturn, Box<dyn Error>> {
-    let pipe_name = inject_thread(pid, &to_win_args(command))?;
-    let pipe = create_pipe(pipe_name)?;
-
+    let pipe_name = next_pipe_name();
+    let pipe = create_pipe(&pipe_name)?;
+    inject_thread(pid, &pipe_name, &to_win_args(command))?;
     read_response(pipe, true)
 }
 
@@ -31,7 +30,7 @@ fn read_response(pipe: HANDLE, print_output: bool) -> Result<JvmReturn, Box<dyn 
     todo!()
 }
 
-fn create_pipe(pipe_name: String) -> Result<HANDLE, Box<dyn Error>> {
+fn create_pipe(pipe_name: &str) -> Result<HANDLE, Box<dyn Error>> {
     let mut security = SECURITY_ATTRIBUTES {
         nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
         lpSecurityDescriptor: ptr::null_mut(),
@@ -69,7 +68,7 @@ fn to_win_args(command: Command) -> [[c_char; 1024]; 4] {
     ].map(to_c_buf_str)
 }
 
-fn inject_thread(pid: u32, args: &[[c_char; 1024]; 4]) -> Result<String, Box<dyn Error>> {
+fn inject_thread(pid: u32, pipe_name: &str, args: &[[c_char; 1024]; 4]) -> Result<(), Box<dyn Error>> {
     unsafe {
         let mut h_process = OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid);
 
@@ -89,9 +88,8 @@ fn inject_thread(pid: u32, args: &[[c_char; 1024]; 4]) -> Result<String, Box<dyn
             return Err(format!("Wrong target/application bitness. {}", GetLastError()).into())
         }
 
-        let pipe_name = next_pipe_name();
         let code = allocate_code(h_process);
-        let data = if code.is_some() { Some(allocate_data(h_process, pipe_name.as_str(), args)) } else { None };
+        let data = if code.is_some() { Some(allocate_data(h_process, pipe_name, args)) } else { None };
 
         if data.is_none() || data.is_some_and(|ptr| ptr.is_null()) {
             return Err(format!("Could not allocate memory in target process. {}", GetLastError()).into())
@@ -125,7 +123,7 @@ fn inject_thread(pid: u32, args: &[[c_char; 1024]; 4]) -> Result<String, Box<dyn
         }
 
         free_and_close();
-        Ok(pipe_name)
+        Ok(())
     }
 }
 
