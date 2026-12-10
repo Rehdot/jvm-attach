@@ -41,6 +41,8 @@ fn create_pipe(pipe_name: String) -> HANDLE {
         ConvertStringSecurityDescriptorToSecurityDescriptorA(
             "D:(A;;GRGW;;;WD)".as_ptr(), SDDL_REVISION_1,
             security.lpSecurityDescriptor.cast(), ptr::null_mut()
+            "D:(A;;GRGW;;;WD)\0".as_ptr(), SDDL_REVISION_1,
+            &mut security.lpSecurityDescriptor, ptr::null_mut()
         );
 
         CreateNamedPipeA(
