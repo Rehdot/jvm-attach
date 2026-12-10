@@ -9,13 +9,13 @@ use std::os::windows::raw::HANDLE;
 use std::ptr;
 use windows_sys::core::{BOOL, PCSTR};
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ACCESS_DENIED, FALSE, LUID, TRUE};
-use windows_sys::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1};
+use windows_sys::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorA, SDDL_REVISION_1};
 use windows_sys::Win32::Security::{AdjustTokenPrivileges, ImpersonateSelf, LookupPrivilegeValueA, SecurityImpersonation, LUID_AND_ATTRIBUTES, SECURITY_ATTRIBUTES, SE_DEBUG_NAME, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES};
 use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_INBOUND;
 use windows_sys::Win32::System::Diagnostics::Debug::WriteProcessMemory;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
 use windows_sys::Win32::System::Memory::{VirtualAllocEx, VirtualFreeEx, MEM_COMMIT, MEM_RELEASE, PAGE_EXECUTE_READWRITE, PAGE_READWRITE};
-use windows_sys::Win32::System::Pipes::{CreateNamedPipeW, NMPWAIT_USE_DEFAULT_WAIT, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT};
+use windows_sys::Win32::System::Pipes::{CreateNamedPipeA, NMPWAIT_USE_DEFAULT_WAIT, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT};
 use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::System::Threading::{CreateRemoteThread, GetCurrentProcess, GetCurrentThread, GetExitCodeThread, IsWow64Process, OpenProcess, OpenThreadToken, WaitForSingleObject, INFINITE, LPTHREAD_START_ROUTINE, PROCESS_ALL_ACCESS};
 
@@ -38,13 +38,13 @@ fn create_pipe(pipe_name: String) -> HANDLE {
     };
 
     unsafe {
-        ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            "D:(A;;GRGW;;;WD)".as_ptr().cast(), SDDL_REVISION_1,
+        ConvertStringSecurityDescriptorToSecurityDescriptorA(
+            "D:(A;;GRGW;;;WD)".as_ptr(), SDDL_REVISION_1,
             security.lpSecurityDescriptor.cast(), ptr::null_mut()
         );
 
-        CreateNamedPipeW(
-            pipe_name.as_ptr().cast(), PIPE_ACCESS_INBOUND,
+        CreateNamedPipeA(
+            pipe_name.as_ptr(), PIPE_ACCESS_INBOUND,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
             1, 4096, 8192, NMPWAIT_USE_DEFAULT_WAIT, &raw mut security
         )
