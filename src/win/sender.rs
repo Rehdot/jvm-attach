@@ -181,7 +181,7 @@ fn allocate_code(h_process: HANDLE) -> LPTHREAD_START_ROUTINE {
 
 fn next_pipe_name() -> String {
     unsafe {
-        format!(r"\\.\pipe\jvm-attach-rs{}", GetTickCount())
+        format!(r"\\.\pipe\jvm-attach-rs{}{}", GetTickCount(), "\0")
     }
 }
 
