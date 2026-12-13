@@ -32,6 +32,7 @@ name = "jvm-attach"
 version = "0.1.0"
 dependencies = [
  "iced-x86",
+ "libc",
  "sysinfo",
  "windows-sys",
 ]
