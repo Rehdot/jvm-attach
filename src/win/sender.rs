@@ -1,4 +1,3 @@
-use std::any::Any;
 use crate::command::Command;
 use crate::sender::JvmReturn;
 use crate::win::call_data::CallData;
@@ -8,7 +7,7 @@ use std::ffi::{c_char, c_void};
 use std::mem::{transmute, MaybeUninit};
 use std::os::windows::raw::HANDLE;
 use std::ptr;
-use windows_sys::core::{BOOL, PCSTR};
+use windows_sys::core::PCSTR;
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_BROKEN_PIPE, ERROR_PIPE_CONNECTED, FALSE, INVALID_HANDLE_VALUE, LUID, TRUE};
 use windows_sys::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorA, SDDL_REVISION_1};
 use windows_sys::Win32::Security::{AdjustTokenPrivileges, ImpersonateSelf, LookupPrivilegeValueA, SecurityImpersonation, LUID_AND_ATTRIBUTES, SECURITY_ATTRIBUTES, SE_DEBUG_NAME, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES};
@@ -143,12 +142,12 @@ fn inject_thread(pid: u32, pipe_name: &str, args: &[[c_char; 1024]; 4]) -> Resul
 
         println!("Connected to remote process");
         WaitForSingleObject(h_thread, INFINITE);
-        let mut exit_code = MaybeUninit::<u32>::uninit();
+        let mut exit_code: u32 = 0;
 
-        GetExitCodeThread(h_thread, exit_code.as_mut_ptr());
+        GetExitCodeThread(h_thread, &mut exit_code);
         CloseHandle(h_thread);
 
-        if exit_code.assume_init() != 0 {
+        if exit_code != 0 {
             free_and_close();
             return Err(format!("Attach is not supported by the target process. {}", GetLastError()).into())
         }
@@ -224,22 +223,21 @@ fn next_pipe_name() -> String {
 }
 
 fn check_bitness(h_process: HANDLE) -> bool {
-    let mut target_wow_64 = MaybeUninit::<BOOL>::new(FALSE);
+    let mut target_wow_64 = FALSE;
 
     unsafe {
         if cfg!(target_pointer_width = "64") {
-            if IsWow64Process(h_process, target_wow_64.as_mut_ptr()) == TRUE
-                && target_wow_64.assume_init() == TRUE {
+            if IsWow64Process(h_process, &mut target_wow_64) == TRUE && target_wow_64 == TRUE {
                 eprintln!("Cannot attach 64-bit process to 32-bit JVM!");
                 return false;
             }
             true
         } else if cfg!(target_pointer_width = "32") {
-            let mut this_wow_64 = MaybeUninit::<BOOL>::new(FALSE);
+            let mut this_wow_64 = FALSE;
 
-            if IsWow64Process(GetCurrentProcess(), this_wow_64.as_mut_ptr()) == TRUE
-                && IsWow64Process(h_process, target_wow_64.as_mut_ptr()) == TRUE {
-                if this_wow_64.assume_init() != target_wow_64.assume_init() {
+            if IsWow64Process(GetCurrentProcess(), &mut this_wow_64) == TRUE
+                && IsWow64Process(h_process, &mut target_wow_64) == TRUE {
+                if this_wow_64 != target_wow_64 {
                     eprintln!("Cannot attach 32-bit process to 64-bit JVM!");
                     return false;
                 }
