@@ -190,7 +190,7 @@ const fn to_c_buf_str<const N: usize>(string: &str) -> [c_char; N] {
 const fn to_c_buf<const N: usize>(bytes: &[u8]) -> [c_char; N] {
     let mut buf = [0; N];
     let mut i = 0;
-    while i < bytes.len() && i < N {
+    while i < bytes.len() && i < N - 1 {
         buf[i] = bytes[i] as c_char;
         i += 1;
     }
