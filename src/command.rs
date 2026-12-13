@@ -77,7 +77,7 @@ impl Command {
     }
 
     /// The three positional arguments, unvalidated. Unused slots are empty.
-    pub fn args(&self) -> [Cow<'_, str>; 3] {
+    pub fn unval_args(&self) -> [Cow<'_, str>; 3] {
         use Cow::{Borrowed as B, Owned as O};
         const E: Cow<'static, str> = B("");
 
@@ -127,8 +127,8 @@ impl Command {
 
     /// The arguments, checked for embedded NULs and (if `max_len` is set) length.
     /// Pass `Some(V1_MAX_ARG_LEN)` for protocol v1.
-    pub fn validated_args(&self, max_len: Option<usize>) -> Result<[Cow<'_, str>; 3], CommandError> {
-        let args = self.args();
+    pub fn val_args(&self, max_len: Option<usize>) -> Result<[Cow<'_, str>; 3], CommandError> {
+        let args = self.unval_args();
         for (index, arg) in args.iter().enumerate() {
             if arg.contains('\0') {
                 return Err(CommandError::NulInArg { index });
@@ -151,7 +151,7 @@ impl Command {
 impl fmt::Display for Command {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())?;
-        for arg in self.args().iter().filter(|a| !a.is_empty()) {
+        for arg in self.unval_args().iter().filter(|a| !a.is_empty()) {
             write!(f, " {arg}")?;
         }
         Ok(())
@@ -160,7 +160,7 @@ impl fmt::Display for Command {
 
 /// POSIX socket framing, protocol v1: `1\0<name>\0<arg0>\0<arg1>\0<arg2>\0`.
 pub fn frame_posix_v1(cmd: &Command) -> Result<Vec<u8>, CommandError> {
-    let [a0, a1, a2] = cmd.validated_args(Some(V1_MAX_ARG_LEN))?;
+    let [a0, a1, a2] = cmd.val_args(Some(V1_MAX_ARG_LEN))?;
     Ok(format!("1\0{}\0{a0}\0{a1}\0{a2}\0", cmd.name()).into_bytes())
 }
 

@@ -1,4 +1,4 @@
-use crate::command::Command;
+use crate::command::{Command, V1_MAX_ARG_LEN};
 use crate::sender::JvmReturn;
 use crate::win::call_data::CallData;
 use crate::win::stub::STUB;
@@ -22,7 +22,7 @@ use windows_sys::Win32::System::Threading::{CreateRemoteThread, GetCurrentProces
 pub fn send_command(pid: u32, command: Command) -> Result<JvmReturn, Box<dyn Error>> {
     let pipe_name = next_pipe_name();
     let pipe = create_pipe(&pipe_name)?;
-    inject_thread(pid, &pipe_name, &to_win_args(command))?;
+    inject_thread(pid, &pipe_name, &to_win_args(command)?)?;
     let result = read_response(pipe);
     unsafe { CloseHandle(pipe); }
     result
@@ -91,11 +91,11 @@ fn create_pipe(pipe_name: &str) -> Result<HANDLE, Box<dyn Error>> {
     }
 }
 
-fn to_win_args(command: Command) -> [[c_char; 1024]; 4] {
-    let args = command.args();
-    [
+fn to_win_args(command: Command) -> Result<[[c_char; 1024]; 4], Box<dyn Error>> {
+    let args = command.val_args(Some(V1_MAX_ARG_LEN))?;
+    Ok([
         command.name(), &args[0], &args[1], &args[2]
-    ].map(to_c_buf_str)
+    ].map(to_c_buf_str))
 }
 
 fn inject_thread(pid: u32, pipe_name: &str, args: &[[c_char; 1024]; 4]) -> Result<(), Box<dyn Error>> {
