@@ -1,3 +1,4 @@
+use std::any::Any;
 use crate::command::Command;
 use crate::sender::JvmReturn;
 use crate::win::call_data::CallData;
@@ -8,14 +9,14 @@ use std::mem::{transmute, MaybeUninit};
 use std::os::windows::raw::HANDLE;
 use std::ptr;
 use windows_sys::core::{BOOL, PCSTR};
-use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ACCESS_DENIED, FALSE, INVALID_HANDLE_VALUE, LUID, TRUE};
+use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_BROKEN_PIPE, ERROR_PIPE_CONNECTED, FALSE, INVALID_HANDLE_VALUE, LUID, TRUE};
 use windows_sys::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorA, SDDL_REVISION_1};
 use windows_sys::Win32::Security::{AdjustTokenPrivileges, ImpersonateSelf, LookupPrivilegeValueA, SecurityImpersonation, LUID_AND_ATTRIBUTES, SECURITY_ATTRIBUTES, SE_DEBUG_NAME, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES};
-use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_INBOUND;
+use windows_sys::Win32::Storage::FileSystem::{ReadFile, PIPE_ACCESS_INBOUND};
 use windows_sys::Win32::System::Diagnostics::Debug::WriteProcessMemory;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
 use windows_sys::Win32::System::Memory::{VirtualAllocEx, VirtualFreeEx, MEM_COMMIT, MEM_RELEASE, PAGE_EXECUTE_READWRITE, PAGE_READWRITE};
-use windows_sys::Win32::System::Pipes::{CreateNamedPipeA, NMPWAIT_USE_DEFAULT_WAIT, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT};
+use windows_sys::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeA, NMPWAIT_USE_DEFAULT_WAIT, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT};
 use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::System::Threading::{CreateRemoteThread, GetCurrentProcess, GetCurrentThread, GetExitCodeThread, IsWow64Process, OpenProcess, OpenThreadToken, WaitForSingleObject, INFINITE, LPTHREAD_START_ROUTINE, PROCESS_ALL_ACCESS};
 
@@ -23,11 +24,41 @@ pub fn send_command(pid: u32, command: Command) -> Result<JvmReturn, Box<dyn Err
     let pipe_name = next_pipe_name();
     let pipe = create_pipe(&pipe_name)?;
     inject_thread(pid, &pipe_name, &to_win_args(command))?;
-    read_response(pipe, true)
+    let result = read_response(pipe);
+    unsafe { CloseHandle(pipe); }
+    result
 }
 
-fn read_response(pipe: HANDLE, print_output: bool) -> Result<JvmReturn, Box<dyn Error>> {
-    todo!()
+fn read_response(pipe: HANDLE) -> Result<JvmReturn, Box<dyn Error>> {
+    unsafe {
+        if ConnectNamedPipe(pipe, ptr::null_mut()) == FALSE {
+            if GetLastError() != ERROR_PIPE_CONNECTED {
+                return Err(format!("Failed to connect to the pipe! {}", GetLastError()).into());
+            }
+        }
+
+        let mut buf = [0u8; 8192];
+        let mut response = Vec::new();
+
+        loop {
+            let mut bytes_read: u32 = 0;
+            let ok = ReadFile(
+                pipe, buf.as_mut_ptr().cast(), buf.len() as u32,
+                &mut bytes_read, ptr::null_mut()
+            );
+
+            if ok == FALSE {
+                let err = GetLastError();
+                if err == ERROR_BROKEN_PIPE { break; } // treat JVM closing its end as EOF
+                return Err(format!("Error reading response! {err}").into());
+            }
+            if bytes_read == 0 { break; }
+
+            response.extend_from_slice(&buf[..bytes_read as usize])
+        }
+
+        JvmReturn::from_response(str::from_utf8(&response)?)
+    }
 }
 
 fn create_pipe(pipe_name: &str) -> Result<HANDLE, Box<dyn Error>> {
