@@ -4,7 +4,6 @@ use crate::posix::sender as platform_sender;
 #[cfg(windows)]
 use crate::win::sender as platform_sender;
 use std::error::Error;
-use std::ffi::c_char;
 
 pub fn send_command(pid: u32, command: Command) -> Result<JvmReturn, Box<dyn Error>> {
     platform_sender::send_command(pid, command)
@@ -29,18 +28,4 @@ impl JvmReturn {
         }
     }
 
-}
-
-pub const fn to_c_buf<const N: usize>(bytes: &[u8]) -> [c_char; N] {
-    let mut buf = [0; N];
-    let mut i = 0;
-    while i < bytes.len() && i < N - 1 {
-        buf[i] = bytes[i] as c_char;
-        i += 1;
-    }
-    buf
-}
-
-pub const fn to_c_buf_str<const N: usize>(string: &str) -> [c_char; N] {
-    to_c_buf(string.as_bytes())
 }

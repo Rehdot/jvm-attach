@@ -18,7 +18,6 @@ use windows_sys::Win32::System::Memory::{VirtualAllocEx, VirtualFreeEx, MEM_COMM
 use windows_sys::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeA, NMPWAIT_USE_DEFAULT_WAIT, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT};
 use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::System::Threading::{CreateRemoteThread, GetCurrentProcess, GetCurrentThread, GetExitCodeThread, IsWow64Process, OpenProcess, OpenThreadToken, WaitForSingleObject, INFINITE, LPTHREAD_START_ROUTINE, PROCESS_ALL_ACCESS};
-use crate::sender;
 
 pub fn send_command(pid: u32, command: Command) -> Result<JvmReturn, Box<dyn Error>> {
     let pipe_name = next_pipe_name();
@@ -96,7 +95,7 @@ fn to_win_args(command: Command) -> Result<[[c_char; 1024]; 4], Box<dyn Error>> 
     let args = command.val_args(Some(V1_MAX_ARG_LEN))?;
     Ok([
         command.name(), &args[0], &args[1], &args[2]
-    ].map(sender::to_c_buf_str))
+    ].map(to_c_buf_str))
 }
 
 fn inject_thread(pid: u32, pipe_name: &str, args: &[[c_char; 1024]; 4]) -> Result<(), Box<dyn Error>> {
@@ -162,9 +161,9 @@ fn allocate_data(h_process: HANDLE, pipe_name: &str, args: &[[c_char; 1024]; 4])
     let mut data = CallData {
         get_module_handle_a: GetModuleHandleA,
         get_proc_address: GetProcAddress,
-        str_jvm: sender::to_c_buf(b"jvm"),
-        str_enqueue: sender::to_c_buf(b"_JVM_EnqueueOperation"),
-        pipe_name: sender::to_c_buf(pipe_name.as_bytes()),
+        str_jvm: to_c_buf(b"jvm"),
+        str_enqueue: to_c_buf(b"_JVM_EnqueueOperation"),
+        pipe_name: to_c_buf(pipe_name.as_bytes()),
         args: *args
     };
 
@@ -281,4 +280,18 @@ fn thread_token_check(h_token: *mut HANDLE) -> bool {
     unsafe {
         OpenThreadToken(GetCurrentThread(), TOKEN_ADJUST_PRIVILEGES, FALSE, h_token) == TRUE
     }
+}
+
+pub const fn to_c_buf<const N: usize>(bytes: &[u8]) -> [c_char; N] {
+    let mut buf = [0; N];
+    let mut i = 0;
+    while i < bytes.len() && i < N - 1 {
+        buf[i] = bytes[i] as c_char;
+        i += 1;
+    }
+    buf
+}
+
+pub const fn to_c_buf_str<const N: usize>(string: &str) -> [c_char; N] {
+    to_c_buf(string.as_bytes())
 }
