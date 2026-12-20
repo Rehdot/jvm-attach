@@ -2,6 +2,12 @@
 name = "jvm-attach"
 version = "0.1.0"
 edition = "2024"
+description = "A Rust library to call the JVM's Dynamic Attach mechanism"
+license = "Apache-2.0"
+repository = "https://github.com/Rehdot/jvm-attach"
+readme = "README.md"
+keywords = ["jvm", "jattach", "java", "attach"]
+categories = ["development-tools"]
 
 [dependencies]
 
