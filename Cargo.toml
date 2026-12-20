@@ -21,6 +21,7 @@ windows-sys = { version = "0.101.0", features = [
 
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.32.0", features = ["default", "process", "signal"] }
+libc = "0.2.192"
 
 [target.'cfg(windows)'.build-dependencies]
 iced-x86 = { version = "1.22.0", features = ["code_asm"] }
