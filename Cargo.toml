@@ -10,6 +10,7 @@ keywords = ["jvm", "jattach", "java", "attach"]
 categories = ["development-tools"]
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101.0", features = [

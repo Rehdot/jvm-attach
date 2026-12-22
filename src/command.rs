@@ -2,11 +2,12 @@ use crate::sender::{send_command, JvmReturn};
 use std::borrow::Cow;
 use std::error::Error;
 use std::fmt;
+use serde::{Deserialize, Serialize};
 
 /// Per-argument limit in attach protocol v1 (HotSpot `arg_length_max`).
 pub const V1_MAX_ARG_LEN: usize = 1024;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Command {
     /// Loads a JVMTI agent library and calls its `Agent_OnAttach`.
     LoadJvmtiAgent {
@@ -164,7 +165,7 @@ pub fn frame_posix_v1(cmd: &Command) -> Result<Vec<u8>, CommandError> {
     Ok(format!("1\0{}\0{a0}\0{a1}\0{a2}\0", cmd.name()).into_bytes())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Liveness {
     Live,
     All,
@@ -186,7 +187,7 @@ impl fmt::Display for Liveness {
 }
 
 /// Gzip compression level for heap dumps, always in `1..=9`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GzipLevel(u8);
 
 impl GzipLevel {
